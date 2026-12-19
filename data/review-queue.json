@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "records": [
+    {
+      "id": "poisoning.first-aid.us.v1",
+      "type": "poisoning",
+      "title": "Sơ cứu ban đầu khi nghi phơi nhiễm độc chất",
+      "language": "vi-VN",
+      "jurisdiction": "US",
+      "status": "review_required",
+      "risk_level": "high",
+      "summary": "Bản nháp chờ chuyên gia y tế kiểm tra bản dịch, phạm vi áp dụng và hướng dẫn theo từng đường phơi nhiễm.",
+      "claims": [
+        {
+          "id": "poisoning.first-aid.us.v1.claim-1",
+          "text": "Nếu nạn nhân bất tỉnh, co giật, khó thở hoặc không thể đánh thức, gọi 911 ngay tại Hoa Kỳ.",
+          "source_ids": ["poison-control-first-aid"]
+        },
+        {
+          "id": "poisoning.first-aid.us.v1.claim-2",
+          "text": "Không gây nôn khi nghi nuốt phải chất độc; liên hệ chuyên gia chống độc để được hướng dẫn theo tình huống.",
+          "source_ids": ["poison-control-first-aid", "poison-help-first-steps"]
+        },
+        {
+          "id": "poisoning.first-aid.us.v1.claim-3",
+          "text": "Hướng dẫn cụ thể phụ thuộc vào chất, lượng, đường phơi nhiễm, tuổi và triệu chứng.",
+          "source_ids": ["poison-help-first-steps"]
+        }
+      ],
+      "sources": [
+        {
+          "source_id": "poison-control-first-aid",
+          "organization": "Poison Control",
+          "title": "First aid: Act fast!",
+          "url": "https://www.poison.org/first-aid-for-poisonings",
+          "retrieved_at": "2026-12-19T00:00:00Z"
+        },
+        {
+          "source_id": "poison-help-first-steps",
+          "organization": "U.S. Health Resources and Services Administration",
+          "title": "First Steps in a Poisoning Emergency",
+          "url": "https://poisonhelp.hrsa.gov/faq/first-steps-poisoning-emergency",
+          "retrieved_at": "2026-12-19T00:00:00Z"
+        }
+      ],
+      "review": {
+        "required_role": "clinician",
+        "human_approved": false,
+        "reviewer": null,
+        "reviewed_at": null,
+        "change_reason": "MVP seed awaiting clinical and Vietnamese language review"
+      },
+      "versioning": { "revision": 1, "supersedes": null }
+    }
+  ]
+}

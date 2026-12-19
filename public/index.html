@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fa">
+    <meta name="description" content="Tra cứu kiến thức sơ cứu có nguồn tham khảo và trạng thái kiểm duyệt rõ ràng.">
+    <title>Lantern — Tra cứu sơ cứu có căn cứ</title>
+    <link rel="stylesheet" href="/app.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Lantern, trang chủ"><span class="brand-mark" aria-hidden="true">✳</span><span>lantern<span class="brand-dot">.</span></span></a>
+      <nav aria-label="Điều hướng chính"><a href="#search">Tra cứu</a><a href="#safety">Nguồn & an toàn</a></nav>
+      <span class="prototype-badge"><span></span> MVP đang xây</span>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> KIẾN THỨC SƠ CỨU CÓ NGUỒN</p>
+          <h1>Biết bước tiếp theo.<br><span>Có căn cứ rõ ràng.</span></h1>
+          <p class="hero-description">Tra cứu kiến thức sơ cứu theo tình huống. Mỗi nội dung cần có nguồn, vùng áp dụng và người duyệt trước khi xuất bản.</p>
+          <a class="hero-link" href="#search">Bắt đầu tra cứu <span aria-hidden="true">↓</span></a>
+        </div>
+        <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="sun-core"><span>✳</span></div><div class="art-caption">CLEAR<br>STEPS</div><div class="art-note">EVIDENCE<br>FIRST</div></div>
+      </section>
+      <section class="emergency" aria-labelledby="emergency-title">
+        <div class="emergency-icon" aria-hidden="true">!</div>
+        <div class="emergency-copy">
+          <p class="eyebrow">CẦN GIÚP NGAY?</p>
+          <h2 id="emergency-title">Tình huống đe dọa tính mạng cần dịch vụ khẩn cấp.</h2>
+          <p>Nếu người bệnh bất tỉnh, co giật, khó thở hoặc không thể đánh thức, hãy gọi dịch vụ cấp cứu tại nơi bạn đang ở ngay.</p>
+        </div>
+        <div class="emergency-actions">
+          <label class="region-label" for="region">Chọn khu vực để hiện số hỗ trợ:</label>
+          <select id="region" name="region"><option value="">Chọn khu vực…</option><option value="US">Hoa Kỳ</option><option value="other">Khu vực khác</option></select>
+          <p class="other-guidance" id="other-guidance" hidden>Hãy dùng số cấp cứu và trung tâm chống độc tại quốc gia của bạn. Trang này không tự đoán số địa phương.</p>
+          <div class="us-contacts" id="us-contacts" hidden>
+            <a class="call-911" href="tel:911">Gọi 911 <span>Cấp cứu · Hoa Kỳ</span></a>
+            <a class="call-poison" href="tel:18002221222">1-800-222-1222 <span>Poison Control · Hoa Kỳ</span></a>
+          </div>
+          <a class="small-link" href="https://www.poison.org/need-immediate-assistance" target="_blank" rel="noreferrer">Hướng dẫn Poison Control (Hoa Kỳ) <span aria-hidden="true">↗</span></a>
+          <a class="small-link" href="https://poisonhelp.hrsa.gov/faq/first-steps-poisoning-emergency" target="_blank" rel="noreferrer">Các bước đầu tiên của HRSA (Hoa Kỳ) <span aria-hidden="true">↗</span></a>
+        </div>
+      </section>
+      <section class="search-section" id="search" aria-labelledby="search-title">
+        <div class="section-heading"><div><p class="eyebrow"><span class="section-index">01</span> THƯ VIỆN KIẾN THỨC</p><h2 id="search-title">Bạn đang tìm gì?</h2></div><p class="section-aside">Thông tin tham khảo không thay thế đánh giá của nhân viên y tế.</p></div>
+        <form class="search-form" id="search-form" role="search">
+          <label class="sr-only" for="query">Tìm triệu chứng hoặc tình huống</label>
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="query" name="q" type="search" maxlength="120" placeholder="Ví dụ: phơi nhiễm hóa chất, bỏng, dị ứng…" autocomplete="off">
+          <button type="submit">Tìm kiếm <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="quick-topics" aria-label="Chủ đề phổ biến"><span>Thử tìm:</span><button type="button" data-query="phơi nhiễm">Phơi nhiễm</button><button type="button" data-query="bỏng">Bỏng</button><button type="button" data-query="dị ứng">Dị ứng</button></div>
+        <div class="results-meta" id="results-meta" aria-live="polite"></div>
+        <div class="results" id="results" aria-live="polite"></div>
+      </section>
+      <section class="status-panel" id="safety" aria-labelledby="status-title">
+        <div class="status-icon" aria-hidden="true">✳</div>
+        <div class="status-copy"><p class="eyebrow">TRẠNG THÁI KHO</p><h2 id="status-title">Đang xây thư viện có kiểm duyệt</h2><p id="status-description">Bản nháp sơ cứu phơi nhiễm độc chất đang chờ duyệt chuyên môn và bản dịch. Bản nháp không xuất hiện trong kết quả.</p></div>
+        <div class="status-counts"><div><strong id="published-count">—</strong><span>mục đã duyệt</span></div><div><strong id="review-count">—</strong><span>mục chờ review</span></div></div>
+      </section>
+      <section class="principles" aria-label="Nguyên tắc an toàn">
+        <article><span class="principle-number">A</span><h3>Nguồn trước</h3><p>Hướng dẫn cần liên kết tới nguồn có thẩm quyền và vùng áp dụng cụ thể.</p></article>
+        <article><span class="principle-number">B</span><h3>Người duyệt</h3><p>Nội dung sơ cứu và cấp cứu phải được chuyên gia phù hợp duyệt trước khi công khai.</p></article>
+        <article><span class="principle-number">C</span><h3>Biết giới hạn</h3><p>Hệ thống sẽ báo thiếu dữ liệu thay vì suy đoán hoặc tự chẩn đoán.</p></article>
+      </section>
+    </main>
+    <footer><a class="brand footer-brand" href="/" aria-label="Lantern, trang chủ"><span class="brand-mark" aria-hidden="true">✳</span><span>lantern<span class="brand-dot">.</span></span></a><p>MVP tra cứu sơ cứu có nguồn · Ưu tiên an toàn, nguồn rõ, review được.</p><span class="footer-region">Dữ liệu cấp cứu mẫu: Hoa Kỳ</span></footer>
+  </body>
+</html>

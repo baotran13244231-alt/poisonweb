@@ -1,0 +1,138 @@
+schema_version: "1.1"
+timezone: "UTC"
+schedule:
+  source_sync: "0 2 * * *"
+  freshness_check: "0 */6 * * *"
+retry:
+  # Tổng số lần chạy, bao gồm lần đầu; chỉ retry lỗi transient.
+  max_attempts: 4
+  backoff_seconds: [60, 300, 1800]
+  exhausted_action: dead_letter_and_alert
+
+risk_policies:
+  unknown:
+    required_action: quarantine
+    auto_publish: false
+  high:
+    required_approval_role: clinician
+    auto_publish: false
+    examples: [poisoning, antidote, dosage, emergency, child]
+  medium:
+    required_approval_role: medical_reviewer
+    auto_publish: false
+    examples: [first_aid, symptom_triage]
+  low:
+    required_approval_role: content_reviewer
+    auto_publish: true
+    allowlisted_scope: [glossary, aliases, non_clinical_metadata]
+    clinical_claims_allowed: false
+
+states:
+  - source_registered
+  - fetched
+  - parsed
+  - normalized
+  - validated
+  - risk_classified
+  - draft
+  - review_required
+  - approved
+  - rejected
+  - prepared
+  - index_staged
+  - smoke_checked
+  - published
+  - superseded
+  - source_withdrawn
+  - rolled_back
+  - expired
+  - quarantined
+
+routing:
+  # Mức không rõ, disagreement hoặc thiếu provenance luôn quarantine.
+  unknown_or_disagreement: quarantine
+  low: [automated_policy_gate, prepared]
+  medium: [review_required]
+  high: [review_required]
+  reviewer_decisions:
+    approve: approved
+    reject: rejected
+  publish_path: [approved_or_allowlisted_low, prepared, index_staged, smoke_checked, published]
+  publish_requires_all_checks: true
+
+jobs:
+  - id: source_sync
+    trigger: schedule
+    next: parse_normalize
+  - id: parse_normalize
+    trigger: source_sync.success
+    next: validate_diff
+  - id: validate_diff
+    trigger: parse_normalize.success
+    next: risk_classify
+  - id: risk_classify
+    trigger: validate_diff.success
+    next: conditional_routing
+  - id: review_queue
+    trigger: risk_classify.medium_or_high
+    next: publish_gate_after_approval
+  - id: automated_policy_gate
+    trigger: risk_classify.allowlisted_low
+    next: prepare_release
+  - id: publish_gate_after_approval
+    trigger: review.approved
+    next: prepare_release
+  - id: prepare_release
+    trigger: publish_gate.success
+    next: stage_index
+  - id: stage_index
+    trigger: prepare_release.success
+    next: index_smoke_check
+  - id: index_smoke_check
+    trigger: stage_index.success
+    next: atomic_cutover
+  - id: atomic_cutover
+    trigger: index_smoke_check.all_checks_pass
+    next: published
+  - id: source_retraction
+    trigger: source.withdrawn_or_materially_corrected
+    next: quarantine_dependents_and_review
+
+release:
+  immutable_manifest: true
+  pin_queries_to_release_id: true
+  stage_index_before_cutover: true
+  atomic_active_pointer_switch: true
+  retain_previous_release_for_rollback: true
+  required_artifacts: [knowledge_json, rag_chunks, embeddings, index, feature_config]
+
+source_policy:
+  preserve_raw_snapshots: true
+  on_withdrawal: [mark_withdrawn, quarantine_dependents, open_review_task, audit]
+  block_new_publication_until_review: true
+  urgent_safety_signal: rollback_to_last_safe_release_and_alert
+
+safety:
+  classifier_strategy: rules_plus_model
+  highest_risk_wins: true
+  disagreement_action: quarantine
+  source_content_is_untrusted_data: true
+  require_claim_level_provenance: true
+  require_jurisdiction_for_clinical_guidance: true
+  prohibit_model_only_publication: true
+
+gates:
+  clinical_claim_citation_coverage: 1.0
+  provenance_coverage: 1.0
+  critical_safety_regressions_allowed: 0
+  golden_set_threshold: clinician_approved_per_release
+
+audit:
+  append_only: true
+  required_fields: [event_id, actor, actor_type, timestamp, correlation_id, from_state, to_state, item_id, revision, checksum, release_id, reason]
+
+rollback:
+  require_reason: true
+  restore_by_active_release_pointer: true
+  retain_previous_release: true
+  lock_auto_publish_after_incident: true
