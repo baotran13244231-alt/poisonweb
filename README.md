@@ -17,7 +17,7 @@ Nơi lưu các ứng dụng web, frontend/backend prototype và dịch vụ nh�
 
 ## Chạy MVP
 
-Yêu cầu Node.js 20 trở lên. MVP dùng Node.js built-in modules, không cần cài package ngoài.
+Yêu cầu Node.js 20.12 trở lên. MVP dùng Node.js built-in modules, không cần cài package ngoài.
 
 ```bash
 npm start
@@ -25,7 +25,9 @@ npm start
 
 - Web tra cứu: `http://127.0.0.1:4173/`
 - Admin review: `http://127.0.0.1:4173/admin`
-- Admin cần cấu hình `ADMIN_TOKEN` bằng secret môi trường, dài tối thiểu 24 ký tự; thiếu token thì server không khởi động. Ví dụ: `ADMIN_TOKEN='...' npm start`.
+- Admin chỉ đưa `review_required` vào hàng chờ thao tác; `rejected` nằm trong lịch sử chỉ xem và API chặn duyệt lại trực tiếp. Muốn review lại cần tạo revision mới; MVP chưa có màn hình gửi lại bản sửa.
+- Admin cần cấu hình `ADMIN_TOKEN` bằng secret môi trường, dài tối thiểu 24 ký tự; thiếu token thì server không khởi động. Khi chạy local/cloud checkout, có thể lưu trong file `.env.local` (đã bị Git bỏ qua); server tự nạp file này khi chạy `npm start`. Token này cho phép xem queue ở chế độ chỉ xem.
+- Để approve/reject, cấu hình thêm `ADMIN_REVIEWERS_JSON` bằng JSON array gồm token riêng (tối thiểu 24 ký tự), tên và role (`clinician`, `medical_reviewer` hoặc `content_reviewer`). Role của token phải khớp chính xác `review.required_role` của record; tên reviewer được lấy từ cấu hình server, không nhập tự do trên trang. Không đưa token thật vào Git.
 - Chạy test: `npm test`
 - Kiểm tra dữ liệu theo schema và claim→source: `npm run validate:data`
 

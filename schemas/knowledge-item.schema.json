@@ -5,6 +5,88 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "type", "title", "language", "jurisdiction", "status", "risk_level", "summary", "claims", "sources", "review", "versioning"],
+  "allOf": [
+    {
+      "if": { "type": "object", "properties": { "status": { "const": "published" } }, "required": ["status"] },
+      "then": {
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "human_approved": { "const": true },
+              "reviewer": { "type": "string", "minLength": 2 },
+              "reviewed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "type": "object", "properties": { "status": { "const": "approved" } }, "required": ["status"] },
+      "then": {
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "human_approved": { "const": true },
+              "reviewer": { "type": "string", "minLength": 2 },
+              "reviewed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "type": "object", "properties": { "status": { "const": "rejected" } }, "required": ["status"] },
+      "then": {
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "human_approved": { "const": false },
+              "reviewer": { "type": "string", "minLength": 2 },
+              "reviewed_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "type": "object", "properties": { "status": { "const": "review_required" } }, "required": ["status"] },
+      "then": {
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "human_approved": { "const": false },
+              "reviewer": { "type": "null" },
+              "reviewed_at": { "type": "null" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "type": "object", "properties": { "status": { "const": "draft" } }, "required": ["status"] },
+      "then": {
+        "type": "object",
+        "properties": {
+          "review": {
+            "type": "object",
+            "properties": {
+              "human_approved": { "const": false },
+              "reviewer": { "type": "null" },
+              "reviewed_at": { "type": "null" }
+            }
+          }
+        }
+      }
+    }
+  ],
   "properties": {
     "id": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-zA-Z0-9._-]+$" },
     "type": { "enum": ["symptom", "poisoning", "first_aid", "emergency", "medication"] },

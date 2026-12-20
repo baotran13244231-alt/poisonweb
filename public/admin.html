@@ -12,7 +12,9 @@
   <main class="admin-shell">
     <header><a href="/">← Lantern</a><span>ADMIN · REVIEW QUEUE</span></header>
     <section class="intro"><p class="eyebrow">WORKSPACE AN TOÀN</p><h1>Duyệt nội dung</h1><p>Chỉ người có quyền mới truy cập được queue. Xác minh nội dung và nguồn độc lập trước khi quyết định.</p></section>
-    <section class="auth-panel" id="auth-panel"><label for="token">Admin token</label><div><input id="token" type="password" autocomplete="current-password" placeholder="Nhập ADMIN_TOKEN"><button id="connect">Kết nối</button></div><p id="auth-error" role="alert"></p><small>Token chỉ được lưu trong bộ nhớ của tab hiện tại.</small></section>
+    <section class="auth-panel" id="auth-panel"><label for="token">Access token</label><div><input id="token" type="password" autocomplete="current-password" placeholder="ADMIN_TOKEN hoặc reviewer token"><button id="connect">Kết nối</button></div><p id="auth-error" role="alert"></p><small>Token chỉ được lưu trong bộ nhớ của tab hiện tại.</small></section>
+    <label class="queue-filter-label" for="queue-filter">Danh sách</label>
+    <select id="queue-filter"><option value="review_required">Chờ duyệt</option><option value="rejected">Đã từ chối · chỉ xem</option></select>
     <div id="queue-state" role="status" aria-live="polite"></div>
     <section id="queue" aria-label="Danh sách chờ duyệt"></section>
   </main>

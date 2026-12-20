@@ -29,6 +29,8 @@ Có thể chuyển sang:
   expired        từ published hoặc indexed khi quá hạn
 ~~~
 
+Trong MVP, trang `/admin` chỉ cho approve/reject mục `review_required`. Mục `rejected` được giữ trong lịch sử chỉ xem; muốn review lại phải tạo revision mới, không thể đổi quyết định cũ thành publish bằng một lần bấm. Danh tính và role đến từ `ADMIN_REVIEWERS_JSON`; `ADMIN_TOKEN` chỉ cho phép xem queue. Quyết định bị từ chối nếu role token không khớp role yêu cầu của record.
+
 Mỗi chuyển trạng thái phải ghi audit_event gồm actor, timestamp, input version, output version, reason và checksum.
 
 ## 2. Phân loại rủi ro và quyền duyệt

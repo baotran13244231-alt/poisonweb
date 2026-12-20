@@ -1,14 +1,21 @@
 import { createServer as createHttpServer } from 'node:http';
+import { existsSync } from 'node:fs';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const LOCAL_ENV_FILE = path.join(ROOT, '.env.local');
+if (existsSync(LOCAL_ENV_FILE)) {
+  if (typeof process.loadEnvFile !== 'function') throw new Error('Node.js 20.12 or newer is required to load .env.local');
+  process.loadEnvFile(LOCAL_ENV_FILE);
+}
 const DEFAULT_DATA_DIR = path.join(ROOT, 'data');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const MAX_QUERY_LENGTH = 120;
 const MAX_BODY_BYTES = 16 * 1024;
+const REVIEWER_ROLES = new Set(['clinician', 'medical_reviewer', 'content_reviewer']);
 const KNOWLEDGE_SCHEMA_PATH = path.join(ROOT, 'schemas', 'knowledge-item.schema.json');
 const STATIC_FILES = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -36,10 +43,17 @@ function normalize(value = '') {
 
 function validateAgainstSchema(value, definition, root = schema) {
   if (definition.$ref) {
-    const target = definition.$ref.split('/').slice(1).reduce((node, key) => node?.[key], root);
+    const target = definition.$ref.split('/').slice(1).map((key) => key.replace(/~1/g, '/').replace(/~0/g, '~')).reduce((node, key) => node?.[key], root);
     return validateAgainstSchema(value, target, root);
   }
   const errors = [];
+  if (Object.hasOwn(definition, 'const') && value !== definition.const) errors.push('must equal ' + JSON.stringify(definition.const));
+  if (definition.allOf) for (const child of definition.allOf) errors.push(...validateAgainstSchema(value, child, root));
+  if (definition.if) {
+    const conditionMatches = validateAgainstSchema(value, definition.if, root).length === 0;
+    const branch = conditionMatches ? definition.then : definition.else;
+    if (branch) errors.push(...validateAgainstSchema(value, branch, root));
+  }
   if (definition.type === 'object') {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return ['must be an object'];
     for (const key of definition.required ?? []) if (!(key in value)) errors.push(`${key} is required`);
@@ -58,7 +72,9 @@ function validateAgainstSchema(value, definition, root = schema) {
     if (definition.pattern && !new RegExp(definition.pattern).test(value)) errors.push('has invalid format');
     if (definition.format === 'date-time' && Number.isNaN(Date.parse(value))) errors.push('must be a date-time');
     if (definition.format === 'uri') { try { new URL(value); } catch { errors.push('must be a URI'); } }
-  } else if (definition.type === 'integer' && (!Number.isInteger(value) || value < (definition.minimum ?? -Infinity))) errors.push('must be an integer in range');
+  } else if (definition.type === 'integer') {
+    if (!Number.isInteger(value) || value < (definition.minimum ?? -Infinity) || value > (definition.maximum ?? Infinity)) errors.push('must be an integer in range');
+  }
   else if (definition.type === 'boolean' && typeof value !== 'boolean') errors.push('must be a boolean');
   else if (Array.isArray(definition.type) && !definition.type.some((type) => type === 'null' ? value === null : typeof value === type)) errors.push(`must match type ${definition.type.join(' or ')}`);
   return errors;
@@ -126,33 +142,63 @@ function tokenMatches(request, configuredToken) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
+function parseAdminReviewers(raw = process.env.ADMIN_REVIEWERS_JSON) {
+  if (!raw) return [];
+  let reviewers;
+  try { reviewers = JSON.parse(raw); } catch { throw new Error('ADMIN_REVIEWERS_JSON must be valid JSON'); }
+  if (!Array.isArray(reviewers)) throw new Error('ADMIN_REVIEWERS_JSON must be an array');
+  const tokens = new Set();
+  for (const reviewer of reviewers) {
+    if (!reviewer || typeof reviewer.token !== 'string' || reviewer.token.length < 24) throw new Error('Each reviewer token must be at least 24 characters');
+    if (typeof reviewer.name !== 'string' || reviewer.name.trim().length < 2 || reviewer.name.trim().length > 120) throw new Error('Each reviewer must have a valid name');
+    if (!REVIEWER_ROLES.has(reviewer.role)) throw new Error('Each reviewer must have a supported role');
+    if (tokens.has(reviewer.token)) throw new Error('Reviewer tokens must be unique');
+    tokens.add(reviewer.token);
+  }
+  return reviewers.map(({ token, name, role }) => ({ token, name: name.trim(), role }));
+}
+
+function findReviewer(request, reviewers) {
+  return reviewers.find((reviewer) => tokenMatches(request, reviewer.token)) ?? null;
+}
+
 function validateStoreRecords(records) {
   return Array.isArray(records) && records.every((record) => validateKnowledgeRecord(record).length === 0);
 }
 
-export function createAppServer({ dataDir = DEFAULT_DATA_DIR, adminToken = process.env.ADMIN_TOKEN } = {}) {
+export function createAppServer({ dataDir = DEFAULT_DATA_DIR, adminToken = process.env.ADMIN_TOKEN, reviewers = parseAdminReviewers() } = {}) {
+  const reviewCredentials = parseAdminReviewers(JSON.stringify(reviewers));
+  if (reviewCredentials.some((reviewer) => reviewer.token === adminToken)) throw new Error('Reviewer tokens must differ from ADMIN_TOKEN');
   return createHttpServer(async (request, response) => {
     setSecurityHeaders(response);
     const url = new URL(request.url ?? '/', 'http://localhost');
     const adminPath = url.pathname.startsWith('/api/admin/');
-    if (adminPath && !tokenMatches(request, adminToken)) { sendJson(response, 401, { error: 'unauthorized' }); return; }
+    const reviewer = findReviewer(request, reviewCredentials);
+    if (adminPath && !tokenMatches(request, adminToken) && !reviewer) { sendJson(response, 401, { error: 'unauthorized' }); return; }
+
+    if (url.pathname === '/api/admin/session' && request.method === 'GET') {
+      sendJson(response, 200, { can_review: Boolean(reviewer), reviewer: reviewer ? { name: reviewer.name, role: reviewer.role } : null });
+      return;
+    }
 
     if (url.pathname === '/api/admin/review-queue' && request.method === 'GET') {
       try {
         const queue = await loadJson(path.join(dataDir, 'review-queue.json'), { schema_version: '1.0', records: [] });
         if (!validateStoreRecords(queue.records)) { sendJson(response, 500, { error: 'review_queue_schema_invalid' }); return; }
-        sendJson(response, 200, { items: queue.records.filter((item) => ['review_required', 'rejected'].includes(item.status)) });
+        const status = url.searchParams.get('status') ?? 'review_required';
+        if (!['review_required', 'rejected'].includes(status)) { sendJson(response, 400, { error: 'invalid_review_queue_status' }); return; }
+        sendJson(response, 200, { items: queue.records.filter((item) => item.status === status) });
       } catch { sendJson(response, 500, { error: 'review_queue_unavailable' }); }
       return;
     }
 
     const decisionMatch = url.pathname.match(/^\/api\/admin\/review-queue\/([a-zA-Z0-9._-]+)\/(approve|reject)$/);
     if (decisionMatch && request.method === 'POST') {
+      if (!reviewer) { sendJson(response, 403, { error: 'reviewer_credential_required' }); return; }
       let payload;
       try { payload = await readJsonBody(request); } catch (error) { sendJson(response, error.status ?? 400, { error: error.message }); return; }
-      const reviewer = typeof payload.reviewer === 'string' ? payload.reviewer.trim() : '';
-      const reason = typeof payload.reason === 'string' ? payload.reason.trim() : '';
-      if (reviewer.length < 2 || reviewer.length > 120 || reason.length < 5 || reason.length > 1000) { sendJson(response, 400, { error: 'reviewer_and_reason_required' }); return; }
+      const reason = payload && typeof payload === 'object' && typeof payload.reason === 'string' ? payload.reason.trim() : '';
+      if (reason.length < 5 || reason.length > 1000) { sendJson(response, 400, { error: 'review_reason_required' }); return; }
       try {
         const queuePath = path.join(dataDir, 'review-queue.json');
         const publicPath = path.join(dataDir, 'published.json');
@@ -160,10 +206,11 @@ export function createAppServer({ dataDir = DEFAULT_DATA_DIR, adminToken = proce
         const index = queue.records.findIndex((record) => record.id === decisionMatch[1]);
         if (index < 0) { sendJson(response, 404, { error: 'review_item_not_found' }); return; }
         const item = queue.records[index];
-        if (item.status !== 'review_required' && item.status !== 'rejected') { sendJson(response, 409, { error: 'invalid_review_state' }); return; }
+        if (item.status !== 'review_required') { sendJson(response, 409, { error: 'invalid_review_state' }); return; }
+        if (reviewer.role !== item.review.required_role) { sendJson(response, 403, { error: 'reviewer_role_mismatch', required_role: item.review.required_role }); return; }
         const now = new Date().toISOString();
         if (decisionMatch[2] === 'approve') {
-          const candidate = { ...item, status: 'published', updated_at: now, review: { ...item.review, human_approved: true, reviewer, reviewed_at: now, change_reason: reason } };
+          const candidate = { ...item, status: 'published', updated_at: now, review: { ...item.review, human_approved: true, reviewer: reviewer.name, reviewed_at: now, change_reason: reason } };
           const errors = validateKnowledgeRecord(candidate);
           if (errors.length) { sendJson(response, 422, { error: 'record_schema_invalid', details: errors }); return; }
           const nextPublished = { ...published, records: [...published.records.filter((record) => record.id !== candidate.id), candidate] };
@@ -172,7 +219,9 @@ export function createAppServer({ dataDir = DEFAULT_DATA_DIR, adminToken = proce
           await saveJsonAtomic(queuePath, nextQueue);
           sendJson(response, 200, { status: 'published', id: candidate.id, reviewed_at: now });
         } else {
-          const rejected = { ...item, status: 'rejected', review: { ...item.review, human_approved: false, reviewer, reviewed_at: now, change_reason: reason } };
+          const rejected = { ...item, status: 'rejected', review: { ...item.review, human_approved: false, reviewer: reviewer.name, reviewed_at: now, change_reason: reason } };
+          const errors = validateKnowledgeRecord(rejected);
+          if (errors.length) { sendJson(response, 422, { error: 'record_schema_invalid', details: errors }); return; }
           const nextQueue = { ...queue, records: queue.records.map((record, i) => i === index ? rejected : record) };
           await saveJsonAtomic(queuePath, nextQueue);
           sendJson(response, 200, { status: 'rejected', id: rejected.id, reviewed_at: now });
